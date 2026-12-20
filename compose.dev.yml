@@ -1,0 +1,58 @@
+# Membership Book — 开发用 compose
+#
+# 开发阶段不构建镜像：直接用本机已有的 node 官方 Pi 镜像，把源码 bind mount 进去跑。
+# 源码改了重启容器就生效（node 不热重载，重启即可）。
+#
+# 生产/上架用 ../上架素材/PunchCard.docker-compose.yml，那个是从镜像跑的。
+
+services:
+  punchcard:
+    image: pinetwork/solohost-remote-gateway:v2.0.0
+    container_name: punchcard-dev
+    restart: unless-stopped
+    init: true
+    labels:
+      - pi.ui.primary=true
+
+    entrypoint: ["node", "--disable-warning=ExperimentalWarning", "/app/server.js"]
+
+    ports:
+      # 开发时 0.0.0.0，方便用店内手机访问；只走局域网，不碰公网。
+      - "${PUNCHCARD_HOST_BIND:-0.0.0.0}:${PUNCHCARD_HOST_PORT:-8970}:8970"
+
+    environment:
+      - PUNCHCARD_DATA_DIR=/data
+      - PUNCHCARD_BACKUP_DIR=/data/backups
+      - PUNCHCARD_BACKUP_ENABLED=${PUNCHCARD_BACKUP_ENABLED:-true}
+      - PUNCHCARD_BACKUP_KEEP=${PUNCHCARD_BACKUP_KEEP:-7}
+      - PUNCHCARD_BACKUP_INTERVAL_HOURS=${PUNCHCARD_BACKUP_INTERVAL_HOURS:-24}
+      - PUNCHCARD_PORT=8970
+      - PUNCHCARD_LISTEN_ADDR=0.0.0.0
+      - PUNCHCARD_STORE_NAME=${PUNCHCARD_STORE_NAME:-}
+      - PUNCHCARD_MARKET=${PUNCHCARD_MARKET:-en}
+      - PUNCHCARD_LOCALE=${PUNCHCARD_LOCALE:-en}
+      - PUNCHCARD_COLLECTION_METHODS=${PUNCHCARD_COLLECTION_METHODS:-qr_static,cash,ewallet_manual,whatsapp_transfer,cod}
+      - PUNCHCARD_PI_ENABLED=${PUNCHCARD_PI_ENABLED:-false}
+      - PUNCHCARD_PI_USERNAME=${PUNCHCARD_PI_USERNAME:-}
+      - PUNCHCARD_UID=${UID:-501}
+      - PUNCHCARD_GID=${GID:-20}
+      # ⭐ 2026-10-30 起这两个值真的有人用了：app 启动时把 /data 的属主改成
+      #   uid:gid，然后把进程降权到那个用户（lib/ownership.js）。
+      #   开发机上是 Windows 挂载目录，改属主可能不生效 —— 那时 app 会
+      #   保持 root 运行并打一行告警，不影响开发。
+
+    volumes:
+      # 顾客数据必须在 app 安装目录之外 —— 容器重建、镜像升级、卸载都不该删它。
+      - ${PUNCHCARD_DEV_DATA_DIR:-E:/punchcard-dev-data}:/data
+      # 源码目录（开发用）
+      - ./:/app
+
+    # ⭐ 必须显式写。基础镜像（官方 Pi 镜像）自带 healthcheck，打的是它自己的
+    #   9180 gateway 端口，不覆盖的话容器会一直 unhealthy。
+    #   正式镜像里 Dockerfile 已经写死了同一条。
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8970/healthz', r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

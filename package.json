@@ -1,0 +1,15 @@
+{
+  "name": "punchcard",
+  "version": "0.38.0",
+  "private": true,
+  "description": "Membership Book — your shop's own book of the customers who come back",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "smoke": "node scripts/smoke.js"
+  },
+  "dependencies": {}
+}

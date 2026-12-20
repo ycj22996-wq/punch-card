@@ -1,0 +1,45 @@
+# Membership Book — 上架包的验证副本
+#
+# 这份文件和 ../上架素材/PunchCard.docker-compose.yml 是同一份东西，
+# 只差两处：
+#   1) image 换成本机建好的 punchcard:official（真身要推到 ghcr.io）
+#   2) 端口改成 8972，别跟开发实例的 8970 撞
+# ⭐ 别的都不许改。改了就等于没验证上架包。
+
+services:
+  punchcard:
+    image: punchcard:official
+    restart: unless-stopped
+    init: true
+    labels:
+      - pi.ui.primary=true
+    ports:
+      # ⭐ 2026-11-20：原来绑 127.0.0.1（只本机），录 demo 视频时顾客手机要扫店里的码加入，
+      #    手机在同一个 Wi-Fi 上必须能访问这台机器 ⇒ 改成 0.0.0.0。
+      #    容器侧端口仍然是 8970，跟上架包逐字一致；录完可以改回 127.0.0.1。
+      - "0.0.0.0:${PUNCHCARD_HOST_PORT:-8970}:8970"
+    environment:
+      - PUNCHCARD_DATA_DIR=/data
+      - PUNCHCARD_BACKUP_DIR=/data/backups
+      - PUNCHCARD_BACKUP_ENABLED=${PUNCHCARD_BACKUP_ENABLED:-true}
+      - PUNCHCARD_PORT=8970
+      - PUNCHCARD_LISTEN_ADDR=0.0.0.0
+      - PUNCHCARD_STORE_NAME=${PUNCHCARD_STORE_NAME:-}
+      - PUNCHCARD_MARKET=${PUNCHCARD_MARKET:-en}
+      - PUNCHCARD_LOCALE=${PUNCHCARD_LOCALE:-en}
+      - PUNCHCARD_COLLECTION_METHODS=${PUNCHCARD_COLLECTION_METHODS:-qr_static,cash,ewallet_manual,whatsapp_transfer,cod}
+      - PUNCHCARD_PI_ENABLED=${PUNCHCARD_PI_ENABLED:-true}
+      - PUNCHCARD_PI_USERNAME=${PI_USERNAME:-}
+      - PUNCHCARD_UID=${UID:-501}
+      - PUNCHCARD_GID=${GID:-20}
+    volumes:
+      - punchcard-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8970/healthz', r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  punchcard-data: {}

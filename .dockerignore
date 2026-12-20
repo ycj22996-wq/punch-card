@@ -1,0 +1,11 @@
+node_modules
+data
+# 环境文件整类不进运行镜像（作者 2026-12-19 拍板：本次发布前排除 .env.*）
+.env
+.env.*
+.git
+.gitignore
+*.log
+.DS_Store
+# 开发期脚本（下划线开头）—— 不进运行镜像
+scripts/_*

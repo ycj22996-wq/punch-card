@@ -1,0 +1,25 @@
+# 环境文件 —— 绝不入库（只有 .env.example 是模板）
+.env
+.env.*
+!.env.example
+
+# 运行期数据
+data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+backups/
+
+# 依赖
+node_modules/
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db
+
+# 本地草稿
+tmp/
+*.local
+*.tmp
